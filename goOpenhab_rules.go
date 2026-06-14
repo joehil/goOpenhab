@@ -98,7 +98,7 @@ func processRulesInfo(mInfo Msginfo) {
 	if mInfo.Msgobject == "Tibber_Aktueller_Verbrauch" {
 
 		if hems.batGarageActive {
-			newPower := float64(zendure.outputHomePower + hems.currPower)
+			newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.8)
 			if newPower > 800 {
 				newPower = 800
 			}
@@ -817,7 +817,7 @@ func chronoEvents(mInfo Msginfo) {
 	}
 
 	if hems.batGarageActive {
-		newPower := float64(zendure.outputHomePower + hems.currPower)
+		newPower := float64((float64(zendure.outputHomePower) + float64(hems.currPower)) * float64(0.8))
 		if newPower > 800 {
 			newPower = 800
 		}
@@ -937,7 +937,7 @@ func chronoEvents(mInfo Msginfo) {
 			genVar.Pers.Delete("!LADEN_KLEIN")
 			log.Println("Laden_klein off")
 		}
-//		pac := getItemState("Balkonkraftwerk_Garage_Stromproduktion")
+		//		pac := getItemState("Balkonkraftwerk_Garage_Stromproduktion")
 		pac := fmt.Sprint("%d", zendure.solarInputPower)
 		genVar.Pers.Set("!BalkonPAC", pac, cache.NoExpiration)
 		guest := getItemState("gast_switch")
