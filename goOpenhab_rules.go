@@ -1131,6 +1131,9 @@ func calculateBatteryPrice(hour string, flSoc float64, limit bool) float64 {
 		if err != nil {
 			flZone = float64(0.25)
 		}
+		if flZone > float64(0.28) {
+			flZone = float64(0.28)
+		}
 	}
 	//	flSoc, _ = strconv.ParseFloat(soc, 64)
 	// flSoc -= 50
