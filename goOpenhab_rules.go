@@ -291,14 +291,14 @@ func processRulesInfo(mInfo Msginfo) {
 			time.Sleep(20 * time.Second)
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"OPEN\"}"}
 			time.Sleep(20 * time.Second)
-			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"OPEN\"}"}
-			time.Sleep(20 * time.Second)
-			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"OPEN\"}"}
 			debugLog(3, "Open Rolladen Gaste Seite")
 			debugLog(3, "Open Rolladen Gaste Vorne")
-			debugLog(3, "Open Rolladen Joerg")
-			debugLog(3, "Open Rolladen Buero")
 		}
+		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"OPEN\"}"}
+		time.Sleep(20 * time.Second)
+		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"OPEN\"}"}
+		debugLog(3, "Open Rolladen Joerg")
+		debugLog(3, "Open Rolladen Buero")
 		//		genVar.Telegram <- "Sonnenaufgang"
 		matrixSend("Sonnenaufgang")
 		return
@@ -313,17 +313,17 @@ func processRulesInfo(mInfo Msginfo) {
 			time.Sleep(20 * time.Second)
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"CLOSE\"}"}
 			time.Sleep(20 * time.Second)
-			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"CLOSE\"}"}
-			time.Sleep(20 * time.Second)
-			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138a53a4a83d4/set", Message: "{\"state\":\"CLOSE\"}"}
-			time.Sleep(20 * time.Second)
-			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"CLOSE\"}"}
 			debugLog(3, "Close Rolladen Gaste Seite")
 			debugLog(3, "Close Rolladen Gaste Vorne")
-			debugLog(3, "Close Rolladen Joerg")
-			debugLog(3, "Close Rolladen Buero")
-			debugLog(3, "Close Rolladen Bad")
 		}
+		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"CLOSE\"}"}
+		time.Sleep(20 * time.Second)
+		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138a53a4a83d4/set", Message: "{\"state\":\"CLOSE\"}"}
+		time.Sleep(20 * time.Second)
+		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"CLOSE\"}"}
+		debugLog(3, "Close Rolladen Joerg")
+		debugLog(3, "Close Rolladen Buero")
+		debugLog(3, "Close Rolladen Bad")
 		//		genVar.Telegram <- "Sonnenuntergang"
 		matrixSend("Sonnenuntergang")
 		return
@@ -817,7 +817,7 @@ func chronoEvents(mInfo Msginfo) {
 	}
 
 	if hems.batGarageActive {
-		newPower := float64((float64(zendure.outputHomePower) + float64(hems.currPower)) * float64(0.8))
+		newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.8)
 		if newPower > 800 {
 			newPower = 800
 		}
