@@ -105,6 +105,9 @@ func processRulesInfo(mInfo Msginfo) {
 			if newPower < 0 {
 				newPower = 0
 			}
+			if zendure.soc > int64(96) {
+				newPower = 800
+			}
 			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 		}
 
@@ -611,23 +614,15 @@ func processRulesInfo(mInfo Msginfo) {
 	}
 
 	if (mInfo.Msgobject == "Bewegungsmelder_3_EinAus" || mInfo.Msgobject == "FHEM_Bewegungsmelder_oben") && mInfo.Msgnewstate == "ON" {
-		var pac float64 = 0
 		var guest string = "OFF"
 		debugLog(5, "Bewegungsmelder Flur oben und EG")
 		genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_oben_onoff", Data: "ON"}
 		setItemOffTime("Licht_Zigbee_licht_flur_oben_onoff", 300)
-		x, found := genVar.Pers.Get("!BalkonPAC")
-		if found {
-			flPac, err := strconv.ParseFloat(x.(string), 64)
-			if err == nil {
-				pac = flPac
-			}
-		}
-		x, found = genVar.Pers.Get("!GUEST")
+		x, found := genVar.Pers.Get("!GUEST")
 		if found {
 			guest = x.(string)
 		}
-		if pac < float64(50) || guest == "ON" {
+		if zendure.solarInputPower < int64(50) || guest == "ON" {
 			genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_eg_onoff", Data: "ON"}
 		}
 		return
@@ -827,7 +822,7 @@ func chronoEvents(mInfo Msginfo) {
 		zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 	}
 
-	if hems.currPower < int64(-50) {
+	if hems.currPower < int64(-50) && zendure.solarInputPower > int64(50) && hems.batKellerPrice > hems.currPrice {
 		battery("load")
 	}
 
