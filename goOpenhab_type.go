@@ -95,3 +95,7 @@ type HEMS struct {
 	batKellerActive bool
 	batGarageActive bool
 }
+
+type TEMP struct {
+	rollSeiteSchatten bool
+}

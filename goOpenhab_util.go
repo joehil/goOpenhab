@@ -362,7 +362,7 @@ func zendureCmd(method string, device string, value int) {
 		log.Println("Zendure BLESPP_OK")
 	case "outputLimit":
 		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"outputLimit\": %d}}", utc, utc, device, value)}
-		log.Printf("Zendure outputLimit value: %d\n", value)
+//		log.Printf("Zendure outputLimit value: %d\n", value)
 	case "minSoc":
 		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"minSoc\": %d}}", utc, utc, device, value)}
 		log.Printf("Zendure minSoc value: %d\n", value)

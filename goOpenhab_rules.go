@@ -302,6 +302,7 @@ func processRulesInfo(mInfo Msginfo) {
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"OPEN\"}"}
 		debugLog(3, "Open Rolladen Joerg")
 		debugLog(3, "Open Rolladen Buero")
+		tmp.rollSeiteSchatten = false
 		//		genVar.Telegram <- "Sonnenaufgang"
 		matrixSend("Sonnenaufgang")
 		return
@@ -327,8 +328,23 @@ func processRulesInfo(mInfo Msginfo) {
 		debugLog(3, "Close Rolladen Joerg")
 		debugLog(3, "Close Rolladen Buero")
 		debugLog(3, "Close Rolladen Bad")
+		tmp.rollSeiteSchatten = false
 		//		genVar.Telegram <- "Sonnenuntergang"
 		matrixSend("Sonnenuntergang")
+		return
+	}
+
+	if mInfo.Msgobject == "Thermometer_Warmepumpe_Temperature" {
+		temp,_ := strconv.ParseFloat(mInfo.Msgnewstate,64)
+		if temp > float64(25) && tmp.rollSeiteSchatten == false {
+			log.Println("Temperatur Wärmepumpe:", mInfo.Msgnewstate)
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"CLOSE\"}"}
+			time.Sleep(20 * time.Second)
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"OPEN\"}"}
+			time.Sleep(2 * time.Second)
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"STOP\"}"}
+			tmp.rollSeiteSchatten = true
+		}
 		return
 	}
 
@@ -1068,6 +1084,7 @@ func rulesInit() int {
 	}
 
 	rules_active = true
+	tmp.rollSeiteSchatten = false
 
 	zendureCmd("BLESPP_OK", "6h0TduV3", 0)
 	time.Sleep(time.Second)

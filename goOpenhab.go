@@ -41,6 +41,7 @@ var genVar Generalvars
 var timeVar Timevars
 var zendure Zendure
 var hems HEMS
+var tmp TEMP
 
 func main() {
 	// Set location of config
