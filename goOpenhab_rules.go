@@ -111,6 +111,22 @@ func processRulesInfo(mInfo Msginfo) {
 			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 		}
 
+		if hems.batKellerPrice <= hems.currPrice {
+			newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.7)
+			if newPower > 800 {
+				newPower = 800
+			}
+			if newPower < 0 {
+				newPower = 0
+			}
+			if zendure.soc > int64(96) {
+				newPower = 800
+			}
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: fmt.Sprintf("%.0f", newPower)}
+		} else {
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
+		}
+
 		var flInverter float64
 		flNew, _ := strconv.ParseFloat(mInfo.Msgnewstate, 64)
 		sEinAus := getItemState("Soyosource_EinAus")
@@ -756,7 +772,7 @@ func processRulesInfo(mInfo Msginfo) {
 
 func chronoEvents(mInfo Msginfo) {
 	// this rule runs every minute
-	var batPrice string
+//	var batPrice string
 	var cmd string = "off"
 	ap := getItemState("curr_price")
 	// soc := getItemState("Solarakku_SOC")
@@ -772,12 +788,13 @@ func chronoEvents(mInfo Msginfo) {
 	flAs, _ := strconv.ParseFloat(as, 64)
 	flAp, _ := strconv.ParseFloat(ap, 64)
 	var flStrom float64 = flStromGarage + flStromBalkon
-	x, found := genVar.Pers.Get("!BAT_PRICE")
-	if found && flStrom < float64(150) && ladenSwitch == "OFF" {
-		batPrice = x.(string)
-		log.Println("BAT_PRICE: ", batPrice)
-		flBatprice, _ := strconv.ParseFloat(batPrice, 64)
-		if (soc > "22.00" || soc == "100") && flAp >= flBatprice {
+//	log.Printf("BAT_PRICE: %s, Strom: %.2f", batPrice, flStrom)
+//	x, found := genVar.Pers.Get("!BAT_PRICE")
+//	if found && flStrom < float64(150) && ladenSwitch == "OFF" {
+//		batPrice = x.(string)
+		log.Printf("BAT_PRICE: %.4f, Strom: %.2f", hems.batKellerPrice, flStrom)
+//		flBatprice, _ := strconv.ParseFloat(batPrice, 64)
+		if (soc > "22.00" || soc == "100") && flAp >= hems.batKellerPrice {
 			if flAs > float64(1400) && soc < "55" {
 				cmd = "off"
 			} else {
@@ -786,7 +803,7 @@ func chronoEvents(mInfo Msginfo) {
 		} else {
 			cmd = "off"
 		}
-	}
+//	}
 
 	if (flStrom > float64(120) && ladenSwitch == "OFF" && flAs < float64(-50)) ||
 		(ladenSwitch == "ON" && flAs < float64(50)) ||
