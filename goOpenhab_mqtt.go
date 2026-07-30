@@ -58,7 +58,7 @@ func publishMqtt(mess chan Mqttparms) {
 		} else {
 			debugLog(5, fmt.Sprintf("Message published to topic %s: %s", topic, message))
 		}
-		time.Sleep(1 * time.Second)
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

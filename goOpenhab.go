@@ -388,7 +388,10 @@ func read_config() {
 }
 
 func tailLog(logFile string) {
-	t, err := tail.TailFile(logFile, tail.Config{Follow: true, ReOpen: true})
+	var Seekinfo tail.SeekInfo
+	Seekinfo.Offset = 0
+	Seekinfo.Whence = 2
+	t, err := tail.TailFile(logFile, tail.Config{Follow: true, ReOpen: true, Location: &Seekinfo})
 	if err != nil {
 		panic(err)
 	}

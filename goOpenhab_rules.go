@@ -112,17 +112,7 @@ func processRulesInfo(mInfo Msginfo) {
 		}
 
 		if hems.batKellerPrice <= hems.currPrice {
-			newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.7)
-			if newPower > 800 {
-				newPower = 800
-			}
-			if newPower < 0 {
-				newPower = 0
-			}
-			if zendure.soc > int64(96) {
-				newPower = 800
-			}
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: fmt.Sprintf("%.0f", newPower)}
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
 		} else {
 			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
 		}
@@ -357,7 +347,7 @@ func processRulesInfo(mInfo Msginfo) {
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"CLOSE\"}"}
 			time.Sleep(20 * time.Second)
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"OPEN\"}"}
-			time.Sleep(2 * time.Second)
+			time.Sleep(3 * time.Second)
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"STOP\"}"}
 			tmp.rollSeiteSchatten = true
 		}
