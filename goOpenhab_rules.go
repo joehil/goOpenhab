@@ -40,9 +40,12 @@ func processRulesInfo(mInfo Msginfo) {
 		return
 	}
 
-//	if mInfo.Msgobject == "Marstek_soc" || mInfo.Msgobject == "Marstek_power" {
-//		log.Println(mInfo.Msgobject, mInfo.Msgnewstate)
-//	}
+	if mInfo.Msgobject == "Marstek_soc" {
+		genVar.Postin <- Requestin{Node: "items", Item: "marstek_soc", Data: mInfo.Msgnewstate}
+	}
+	if mInfo.Msgobject == "Marstek_power" {
+		genVar.Postin <- Requestin{Node: "items", Item: "marstek_currpower", Data: mInfo.Msgnewstate}
+	}
 
 	if mInfo.Msgobject == "Zendure_soc" {
 		zendure.soc, _ = strconv.ParseInt(mInfo.Msgnewstate, 10, 64)
@@ -101,7 +104,7 @@ func processRulesInfo(mInfo Msginfo) {
 	// Process current power
 	if mInfo.Msgobject == "Tibber_Aktueller_Verbrauch" {
 
-		if hems.batGarageActive {
+		if hems.currPrice <= hems.batBalkonPrice {
 			newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.8)
 			if newPower > 800 {
 				newPower = 800
@@ -115,14 +118,8 @@ func processRulesInfo(mInfo Msginfo) {
 			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 		}
 
-		zone := getItemState("Tibber_m1")
-		flZone, err := strconv.ParseFloat(zone, 64)
-		if err != nil {
-			flZone = float64(0.26)
-		}
-
 		if marstek.soc <= int64(90) {
-			if flZone <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
+			if hems.batGaragePrice <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
 				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
 			} else {
 				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
@@ -790,22 +787,16 @@ func chronoEvents(mInfo Msginfo) {
 	flAs, _ := strconv.ParseFloat(as, 64)
 	flAp, _ := strconv.ParseFloat(ap, 64)
 	var flStrom float64 = flStromGarage + flStromBalkon
-//	log.Printf("BAT_PRICE: %s, Strom: %.2f", batPrice, flStrom)
-//	x, found := genVar.Pers.Get("!BAT_PRICE")
-//	if found && flStrom < float64(150) && ladenSwitch == "OFF" {
-//		batPrice = x.(string)
-		log.Printf("BAT_PRICE: %.4f, Strom: %.2f", hems.batKellerPrice, flStrom)
-//		flBatprice, _ := strconv.ParseFloat(batPrice, 64)
-		if (soc > "22.00" || soc == "100") && flAp >= hems.batKellerPrice {
-			if flAs > float64(1400) && soc < "55" {
-				cmd = "off"
-			} else {
-				cmd = "unload"
-			}
-		} else {
+	log.Printf("BAT_PRICE: %.4f, Strom: %.2f", hems.batKellerPrice, flStrom)
+	if (soc > "22.00" || soc == "100") && flAp >= hems.batKellerPrice {
+		if flAs > float64(1400) && soc < "55" {
 			cmd = "off"
+		} else {
+			cmd = "unload"
 		}
-//	}
+	} else {
+		cmd = "off"
+	}
 
 	if hems.currPower < int64(-50) {
 		ladenSwitch = "ON"
@@ -861,6 +852,14 @@ func chronoEvents(mInfo Msginfo) {
 		zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 	}
 
+	if marstek.soc > int64(90) {
+		if marstek.currPower < int64(700) {
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-100"}
+		} else {
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-0"}
+		}
+	}
+
 	if hems.currPower < int64(-50) && zendure.solarInputPower > int64(50) && hems.batKellerPrice > hems.currPrice {
 		battery("load")
 	}
@@ -900,10 +899,13 @@ func chronoEvents(mInfo Msginfo) {
 		setCurrentPrice(mInfo.Msgobject[0:2], mInfo.Msgobject[3:5])
 		time.Sleep(5 * time.Second)
 
-		hems.batGaragePrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(zendure.soc), false)
+		hems.batGaragePrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(marstek.soc), float64(4000), float64(300), false)
 		genVar.Postin <- Requestin{Node: "items", Item: "battery_price_garage", Data: fmt.Sprintf("%.4f", hems.batGaragePrice)}
 
-		hems.batKellerPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], getSOC(), true)
+		hems.batBalkonPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(zendure.soc), float64(1600), float64(300), false)
+		genVar.Postin <- Requestin{Node: "items", Item: "battery_price_balkon", Data: fmt.Sprintf("%.4f", hems.batBalkonPrice)}
+
+		hems.batKellerPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], getSOC(), float64(4000), float64(200), true)
 		genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
 
 		log.Println(getWeather())
@@ -1067,9 +1069,11 @@ func rulesInit() int {
 	lEinAus := getItemState("Laden_48_EinAus")
 	genVar.Pers.Set("Laden_48_EinAus", lEinAus, cache.NoExpiration)
 	log.Println("Laden_48_EinAus stored: ", lEinAus)
-	hems.batGaragePrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(zendure.soc), false)
+	hems.batGaragePrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(marstek.soc), float64(4000), float64(300), false)
 	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_garage", Data: fmt.Sprintf("%.4f", hems.batGaragePrice)}
-	hems.batKellerPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), getSOC(), true)
+	hems.batBalkonPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(zendure.soc), float64(1600), float64(300), false)
+	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_balkon", Data: fmt.Sprintf("%.4f", hems.batBalkonPrice)}
+	hems.batKellerPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), getSOC(), float64(4000), float64(200), true)
 	genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
 	pac := getItemState("Balkonkraftwerk_Garage_Stromproduktion")
 	genVar.Pers.Set("!BalkonPAC", pac, cache.NoExpiration)
@@ -1137,7 +1141,7 @@ func rulesInit() int {
 
 // special functions as a support to make relatively short rules
 
-func calculateBatteryPrice(hour string, flSoc float64, limit bool) float64 {
+func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower float64, limit bool) float64 {
 	//	var flSoc float64
 	var flZone float64
 	var prices []float64
@@ -1176,8 +1180,7 @@ func calculateBatteryPrice(hour string, flSoc float64, limit bool) float64 {
 	if flSoc < float64(0) {
 		hours = 0
 	} else {
-		//		hours = int(float64((flSoc * 4 / 7)))
-		hours = int(flSoc)
+		hours = int(float64((flCap * flSoc)/(flPower * 100)))
 		hours += 1
 	}
 	intH, _ := strconv.Atoi(hour)
