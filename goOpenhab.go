@@ -40,6 +40,7 @@ var duckDBPath string
 var genVar Generalvars
 var timeVar Timevars
 var zendure Zendure
+var marstek Marstek
 var hems HEMS
 var tmp TEMP
 
@@ -182,6 +183,9 @@ func procRun() {
 
 	go duckDB_init()
 	traceLog("duckDB was initialized")
+
+	go modbus_tcp()
+	traceLog("Modbus-tcp initialized")
 
 	// Inform about trace
 	log.Println("Trace set to: ", do_trace)

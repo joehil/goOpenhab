@@ -40,6 +40,10 @@ func processRulesInfo(mInfo Msginfo) {
 		return
 	}
 
+//	if mInfo.Msgobject == "Marstek_soc" || mInfo.Msgobject == "Marstek_power" {
+//		log.Println(mInfo.Msgobject, mInfo.Msgnewstate)
+//	}
+
 	if mInfo.Msgobject == "Zendure_soc" {
 		zendure.soc, _ = strconv.ParseInt(mInfo.Msgnewstate, 10, 64)
 		return
@@ -111,10 +115,18 @@ func processRulesInfo(mInfo Msginfo) {
 			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 		}
 
-		if hems.batKellerPrice <= hems.currPrice {
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
-		} else {
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
+		zone := getItemState("Tibber_m1")
+		flZone, err := strconv.ParseFloat(zone, 64)
+		if err != nil {
+			flZone = float64(0.26)
+		}
+
+		if marstek.soc <= int64(90) {
+			if flZone <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
+			} else {
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
+			}
 		}
 
 		var flInverter float64
@@ -794,6 +806,10 @@ func chronoEvents(mInfo Msginfo) {
 			cmd = "off"
 		}
 //	}
+
+	if hems.currPower < int64(-50) {
+		ladenSwitch = "ON"
+	}
 
 	if (flStrom > float64(120) && ladenSwitch == "OFF" && flAs < float64(-50)) ||
 		(ladenSwitch == "ON" && flAs < float64(50)) ||
