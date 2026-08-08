@@ -46,6 +46,9 @@ func processRulesInfo(mInfo Msginfo) {
 	if mInfo.Msgobject == "Marstek_power" {
 		genVar.Postin <- Requestin{Node: "items", Item: "marstek_currpower", Data: mInfo.Msgnewstate}
 	}
+	if mInfo.Msgobject == "Marstek_solarPower" {
+		genVar.Postin <- Requestin{Node: "items", Item: "marstek_solarpower", Data: mInfo.Msgnewstate}
+	}
 
 	if mInfo.Msgobject == "Zendure_soc" {
 		zendure.soc, _ = strconv.ParseInt(mInfo.Msgnewstate, 10, 64)
@@ -104,7 +107,7 @@ func processRulesInfo(mInfo Msginfo) {
 	// Process current power
 	if mInfo.Msgobject == "Tibber_Aktueller_Verbrauch" {
 
-		if hems.currPrice <= hems.batBalkonPrice {
+		if hems.batBalkonPrice <= hems.currPrice && hems.batBalkonActive {
 			newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.8)
 			if newPower > 800 {
 				newPower = 800
@@ -116,14 +119,18 @@ func processRulesInfo(mInfo Msginfo) {
 				newPower = 800
 			}
 			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
+		} else {
+			zendureCmd("outputLimit", "6h0TduV3", int(0))
 		}
 
-		if marstek.soc <= int64(90) {
+		if marstek.soc <= int64(90) && hems.batGarageActive {
 			if hems.batGaragePrice <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
 				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
 			} else {
 				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
 			}
+		} else {
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-800"}
 		}
 
 		var flInverter float64
@@ -771,6 +778,8 @@ func processRulesInfo(mInfo Msginfo) {
 
 func chronoEvents(mInfo Msginfo) {
 	// this rule runs every minute
+	batteryManagement()
+
 //	var batPrice string
 	var cmd string = "off"
 	ap := getItemState("curr_price")
@@ -821,35 +830,15 @@ func chronoEvents(mInfo Msginfo) {
 	debugLog(5, fmt.Sprint("cmd: ", cmd))
 	battery(cmd)
 
-	if zendure.soc > 96 {
+	if zendure.soc > 90 {
 		zendureCmd("outputLimit", "6h0TduV3", int(800))
 		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
 			zendure.soc)
-	} else if zendure.soc > 95 {
-		zendureCmd("outputLimit", "6h0TduV3", int(zendure.solarInputPower))
-		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
-			zendure.soc)
-		if zendure.solarInputPower == 0 {
-			zendureCmd("outputLimit", "6h0TduV3", int(400))
-			duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
-				zendure.soc)
-		}
 	} else if zendure.soc < 20 {
 		zendureCmd("outputLimit", "6h0TduV3", int(0))
 		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
 			zendure.soc)
 		hems.batGarageActive = false
-	}
-
-	if hems.batGarageActive {
-		newPower := float64(zendure.outputHomePower) + float64(hems.currPower)*float64(0.8)
-		if newPower > 800 {
-			newPower = 800
-		}
-		if newPower < 0 {
-			newPower = 0
-		}
-		zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 	}
 
 	if marstek.soc > int64(90) {
@@ -899,10 +888,10 @@ func chronoEvents(mInfo Msginfo) {
 		setCurrentPrice(mInfo.Msgobject[0:2], mInfo.Msgobject[3:5])
 		time.Sleep(5 * time.Second)
 
-		hems.batGaragePrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(marstek.soc), float64(4000), float64(300), false)
+		hems.batGaragePrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(marstek.soc), float64(4000), float64(200), false)
 		genVar.Postin <- Requestin{Node: "items", Item: "battery_price_garage", Data: fmt.Sprintf("%.4f", hems.batGaragePrice)}
 
-		hems.batBalkonPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(zendure.soc), float64(1600), float64(300), false)
+		hems.batBalkonPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], float64(zendure.soc), float64(1600), float64(200), false)
 		genVar.Postin <- Requestin{Node: "items", Item: "battery_price_balkon", Data: fmt.Sprintf("%.4f", hems.batBalkonPrice)}
 
 		hems.batKellerPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], getSOC(), float64(4000), float64(200), true)
@@ -1069,9 +1058,9 @@ func rulesInit() int {
 	lEinAus := getItemState("Laden_48_EinAus")
 	genVar.Pers.Set("Laden_48_EinAus", lEinAus, cache.NoExpiration)
 	log.Println("Laden_48_EinAus stored: ", lEinAus)
-	hems.batGaragePrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(marstek.soc), float64(4000), float64(300), false)
+	hems.batGaragePrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(marstek.soc), float64(4000), float64(200), false)
 	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_garage", Data: fmt.Sprintf("%.4f", hems.batGaragePrice)}
-	hems.batBalkonPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(zendure.soc), float64(1600), float64(300), false)
+	hems.batBalkonPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(zendure.soc), float64(1600), float64(200), false)
 	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_balkon", Data: fmt.Sprintf("%.4f", hems.batBalkonPrice)}
 	hems.batKellerPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), getSOC(), float64(4000), float64(200), true)
 	genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
@@ -1151,8 +1140,6 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 
 	//	boolWeather := judgeWeather(4)
 	boolWeather := judgePvForecast("2500")
-	//soc := getItemState("Solarakku_SOC")
-	//	soc := getSOCstr()
 	zone := getItemState("Tibber_avg7")
 	if zone == "0" {
 		zone = getItemState("Tibber_m1")
@@ -1174,13 +1161,10 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 			flZone = float64(0.27)
 		}
 	}
-	//	flSoc, _ = strconv.ParseFloat(soc, 64)
-	// flSoc -= 50
-	flSoc -= 28
-	if flSoc < float64(0) {
+	if flSoc <= float64(0) {
 		hours = 0
 	} else {
-		hours = int(float64((flCap * flSoc)/(flPower * 100)))
+		hours = int(float64((4 * flCap * flSoc)/(flPower * 100)))
 		hours += 1
 	}
 	intH, _ := strconv.Atoi(hour)
@@ -1525,4 +1509,29 @@ func isNumDot(s string) bool {
 		}
 	}
 	return true
+}
+
+func batteryManagement() {
+	hems.batKellerActive = true
+	hems.batBalkonActive = false
+	hems.batGarageActive = false
+
+	if hems.batBalkonPrice <= hems.currPrice && marstek.soc >= int64(15) {
+		hems.batBalkonActive = true
+	}
+	if hems.batGaragePrice <= hems.currPrice && zendure.soc >= int64(15) {
+		hems.batGarageActive = true
+	}
+
+	rest := timeVar.hour % 2
+
+	if hems.batBalkonActive && hems.batGarageActive {
+		if rest == 1 {
+			hems.batBalkonActive = false
+		} else {
+			hems.batGarageActive = false
+		}
+	}
+
+	log.Println("Battery aktiv Balkon:", hems.batBalkonActive, "Garage:", hems.batGarageActive)
 }

@@ -90,6 +90,7 @@ type Zendure struct {
 type Marstek struct {
 	soc				int64
 	currPower		int64
+	solarPower		int64
 }
 
 type HEMS struct {
@@ -100,6 +101,7 @@ type HEMS struct {
 	batBalkonPrice  float64
 	batKellerActive bool
 	batGarageActive bool
+	batBalkonActive bool
 }
 
 type TEMP struct {
