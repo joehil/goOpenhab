@@ -130,7 +130,11 @@ func processRulesInfo(mInfo Msginfo) {
 				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
 			}
 		} else {
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-800"}
+			if hems.batGarageEmergency {
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "800"}
+			} else {
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-800"}
+			}
 		}
 
 		var flInverter float64
@@ -838,7 +842,6 @@ func chronoEvents(mInfo Msginfo) {
 		zendureCmd("outputLimit", "6h0TduV3", int(0))
 		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
 			zendure.soc)
-		hems.batGarageActive = false
 	}
 
 	if marstek.soc > int64(90) {
@@ -899,15 +902,6 @@ func chronoEvents(mInfo Msginfo) {
 
 		log.Println(getWeather())
 		genVar.Postin <- Requestin{Node: "items", Item: "meteomatics_weather", Data: getWeather()}
-
-		if hems.currPrice >= hems.batGaragePrice {
-			hems.batGarageActive = true
-		} else {
-			hems.batGarageActive = false
-			zendureCmd("outputLimit", "6h0TduV3", int(0))
-		}
-
-		//		hems.batGarageActive = true           // zum Test
 
 		doZoe := onOffByPrice(getItemState("schalter_zoe_zone"), mInfo.Msgobject)
 		if doZoe {
@@ -1137,6 +1131,7 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 	var price string
 	var flPrice float64
 	var hours int
+	var bottom float64 = float64(22)
 
 	//	boolWeather := judgeWeather(4)
 	boolWeather := judgePvForecast("2500")
@@ -1152,20 +1147,21 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 		flZone = float64(0.30)
 	}
 	if limit == false {
-		zone = getItemState("Tibber_m1")
+ 		zone = getItemState("Tibber_m1")
 		flZone, err = strconv.ParseFloat(zone, 64)
 		if err != nil {
 			flZone = float64(0.25)
 		}
-		if flZone > float64(0.27) {
-			flZone = float64(0.27)
-		}
+//		if flZone > float64(0.25) {
+//			flZone = float64(0.25)
+//		}
+		bottom = float64(15)
 	}
 	if flSoc <= float64(0) {
 		hours = 0
 	} else {
-		hours = int(float64((4 * flCap * flSoc)/(flPower * 100)))
-		hours += 1
+		hours = int(float64((4 * flCap * (flSoc - bottom))/(flPower * 100)))
+//		hours += 1
 	}
 	intH, _ := strconv.Atoi(hour)
 	if hour > "11" || (hour > "00" && boolWeather) {
@@ -1515,11 +1511,13 @@ func batteryManagement() {
 	hems.batKellerActive = true
 	hems.batBalkonActive = false
 	hems.batGarageActive = false
+	hems.batBalkonEmergency = false
+	hems.batGarageEmergency = false
 
-	if hems.batBalkonPrice <= hems.currPrice && marstek.soc >= int64(15) {
+	if hems.batBalkonPrice <= hems.currPrice && zendure.soc >= int64(15) {
 		hems.batBalkonActive = true
 	}
-	if hems.batGaragePrice <= hems.currPrice && zendure.soc >= int64(15) {
+	if hems.batGaragePrice <= hems.currPrice && marstek.soc >= int64(15) {
 		hems.batGarageActive = true
 	}
 
@@ -1533,5 +1531,13 @@ func batteryManagement() {
 		}
 	}
 
+	if zendure.soc > int64(90) {
+		hems.batBalkonEmergency = true
+	}
+	if marstek.soc > int64(90) {
+		hems.batGarageEmergency = true
+	}
+
 	log.Println("Battery aktiv Balkon:", hems.batBalkonActive, "Garage:", hems.batGarageActive)
+	log.Println("Battery Notfall Balkon:", hems.batBalkonEmergency, "Garage:", hems.batGarageEmergency)
 }
