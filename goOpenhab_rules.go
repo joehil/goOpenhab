@@ -40,14 +40,19 @@ func processRulesInfo(mInfo Msginfo) {
 		return
 	}
 
-	if mInfo.Msgobject == "Marstek_soc" {
-		genVar.Postin <- Requestin{Node: "items", Item: "marstek_soc", Data: mInfo.Msgnewstate}
+	if mInfo.Msgobject == "Marstek_Marstek_SOC" {
+		marstek.soc, _ = strconv.ParseInt(mInfo.Msgnewstate, 10, 64)
+		return
 	}
-	if mInfo.Msgobject == "Marstek_power" {
-		genVar.Postin <- Requestin{Node: "items", Item: "marstek_currpower", Data: mInfo.Msgnewstate}
+
+	if mInfo.Msgobject == "Marstek_Marstek_gridPower" {
+		marstek.currPower, _ = strconv.ParseInt(mInfo.Msgnewstate, 10, 64)
+		return
 	}
-	if mInfo.Msgobject == "Marstek_solarPower" {
-		genVar.Postin <- Requestin{Node: "items", Item: "marstek_solarpower", Data: mInfo.Msgnewstate}
+
+	if mInfo.Msgobject == "Marstek_Marstek_solarPower" {
+		marstek.solarPower, _ = strconv.ParseInt(mInfo.Msgnewstate, 10, 64)
+		return
 	}
 
 	if mInfo.Msgobject == "Zendure_soc" {
@@ -1052,12 +1057,6 @@ func rulesInit() int {
 	lEinAus := getItemState("Laden_48_EinAus")
 	genVar.Pers.Set("Laden_48_EinAus", lEinAus, cache.NoExpiration)
 	log.Println("Laden_48_EinAus stored: ", lEinAus)
-	hems.batGaragePrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(marstek.soc), float64(4000), float64(200), false)
-	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_garage", Data: fmt.Sprintf("%.4f", hems.batGaragePrice)}
-	hems.batBalkonPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(zendure.soc), float64(1600), float64(200), false)
-	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_balkon", Data: fmt.Sprintf("%.4f", hems.batBalkonPrice)}
-	hems.batKellerPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), getSOC(), float64(4000), float64(200), true)
-	genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
 	pac := getItemState("Balkonkraftwerk_Garage_Stromproduktion")
 	genVar.Pers.Set("!BalkonPAC", pac, cache.NoExpiration)
 	log.Println("BalkonPAC stored: ", pac)
@@ -1116,6 +1115,16 @@ func rulesInit() int {
 	genVar.Getin <- Requestin{Node: "items", Item: "Zendure_outputPackPower", Value: "state"}
 	tempStr = <-genVar.Getout
 	zendure.outputPackPower, _ = strconv.ParseInt(tempStr, 10, 64)
+	genVar.Getin <- Requestin{Node: "items", Item: "Marstek_Marstek_SOC", Value: "state"}
+	tempStr = <-genVar.Getout
+
+	marstek.soc, _ = strconv.ParseInt(tempStr, 10, 64)
+	hems.batGaragePrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(marstek.soc), float64(4000), float64(200), false)
+	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_garage", Data: fmt.Sprintf("%.4f", hems.batGaragePrice)}
+	hems.batBalkonPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), float64(zendure.soc), float64(1600), float64(200), false)
+	genVar.Postin <- Requestin{Node: "items", Item: "battery_price_balkon", Data: fmt.Sprintf("%.4f", hems.batBalkonPrice)}
+	hems.batKellerPrice = calculateBatteryPrice(fmt.Sprintf("%02d", hour), getSOC(), float64(4000), float64(200), true)
+	genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
 
 	//	genVar.Telegram <- "goOpenhab initialized"
 	matrixSend("goOpenhab initialized")
@@ -1152,9 +1161,9 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 		if err != nil {
 			flZone = float64(0.25)
 		}
-//		if flZone > float64(0.25) {
-//			flZone = float64(0.25)
-//		}
+		if flZone > float64(0.28) {
+			flZone = float64(0.28)
+		}
 		bottom = float64(15)
 	}
 	if flSoc <= float64(0) {
@@ -1533,9 +1542,13 @@ func batteryManagement() {
 
 	if zendure.soc > int64(90) {
 		hems.batBalkonEmergency = true
+		hems.batBalkonActive = false
+		hems.batGarageActive = false
 	}
 	if marstek.soc > int64(90) {
 		hems.batGarageEmergency = true
+		hems.batBalkonActive = false
+		hems.batGarageActive = false
 	}
 
 	log.Println("Battery aktiv Balkon:", hems.batBalkonActive, "Garage:", hems.batGarageActive)

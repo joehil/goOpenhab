@@ -184,8 +184,8 @@ func procRun() {
 	go duckDB_init()
 	traceLog("duckDB was initialized")
 
-	go modbus_tcp()
-	traceLog("Modbus-tcp initialized")
+//	go modbus_tcp()
+//	traceLog("Modbus-tcp initialized")
 
 	// Inform about trace
 	log.Println("Trace set to: ", do_trace)
