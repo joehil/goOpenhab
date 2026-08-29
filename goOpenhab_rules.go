@@ -128,19 +128,20 @@ func processRulesInfo(mInfo Msginfo) {
 			zendureCmd("outputLimit", "6h0TduV3", int(0))
 		}
 
-		if marstek.soc <= int64(90) && hems.batGarageActive {
-			if hems.batGaragePrice <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
-				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
+		if hems.batGarageEmergency == false {
+			if marstek.soc <= int64(90) && hems.batGarageActive {
+				if hems.batGaragePrice <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
+					genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
+				} else {
+					genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
+				}
 			} else {
-				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-10"}
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-100"}
 			}
 		} else {
-			if hems.batGarageEmergency {
-				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "800"}
-			} else {
-				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-800"}
-			}
+			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "800"}
 		}
+
 
 		var flInverter float64
 		flNew, _ := strconv.ParseFloat(mInfo.Msgnewstate, 64)
@@ -849,12 +850,8 @@ func chronoEvents(mInfo Msginfo) {
 			zendure.soc)
 	}
 
-	if marstek.soc > int64(90) {
-		if marstek.currPower < int64(700) {
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-100"}
-		} else {
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-0"}
-		}
+	if hems.batGarageEmergency {
+		genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "800"}
 	}
 
 	if hems.currPower < int64(-50) && zendure.solarInputPower > int64(50) && hems.batKellerPrice > hems.currPrice {
