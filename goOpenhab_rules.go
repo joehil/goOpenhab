@@ -139,7 +139,12 @@ func processRulesInfo(mInfo Msginfo) {
 				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-100"}
 			}
 		} else {
-			genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "800"}
+			if marstek.currPower < hems.batGarageEmergencyPower {
+				d := hems.batGarageEmergencyPower - marstek.currPower
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: fmt.Sprintf("%d", d)}
+			} else {
+				genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-6"}
+			}
 		}
 
 
@@ -850,8 +855,11 @@ func chronoEvents(mInfo Msginfo) {
 			zendure.soc)
 	}
 
-	if hems.batGarageEmergency {
-		genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "800"}
+	if hems.batGarageEmergency && marstek.currPower < hems.batGarageEmergencyPower{
+		d := hems.batGarageEmergencyPower - marstek.currPower
+		genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: fmt.Sprintf("%d", d)}
+	} else {
+		genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: "-6"}
 	}
 
 	if hems.currPower < int64(-50) && zendure.solarInputPower > int64(50) && hems.batKellerPrice > hems.currPrice {
@@ -959,7 +967,7 @@ func chronoEvents(mInfo Msginfo) {
 			log.Println("Laden_klein off")
 		}
 		//		pac := getItemState("Balkonkraftwerk_Garage_Stromproduktion")
-		pac := fmt.Sprint("%d", zendure.solarInputPower)
+		pac := fmt.Sprintf("%d", zendure.solarInputPower)
 		genVar.Pers.Set("!BalkonPAC", pac, cache.NoExpiration)
 		guest := getItemState("gast_switch")
 		genVar.Pers.Set("!GUEST", guest, cache.NoExpiration)
@@ -1541,13 +1549,19 @@ func batteryManagement() {
 		hems.batBalkonEmergency = true
 		hems.batBalkonActive = false
 		hems.batGarageActive = false
+		hems.batBalkonEmergencyPower = 800
 	}
-	if marstek.soc > int64(90) {
+	if marstek.soc > int64(85) && marstek.solarPower > marstek.currPower && marstek.solarPower > int64(50) {
 		hems.batGarageEmergency = true
 		hems.batBalkonActive = false
 		hems.batGarageActive = false
+		hems.batGarageEmergencyPower = int64(marstek.solarPower * (marstek.soc - 85) / 5)
+		if hems.batGarageEmergencyPower > int64(800) {
+			hems.batGarageEmergencyPower = int64(800)
+		}
 	}
 
 	log.Println("Battery aktiv Balkon:", hems.batBalkonActive, "Garage:", hems.batGarageActive)
 	log.Println("Battery Notfall Balkon:", hems.batBalkonEmergency, "Garage:", hems.batGarageEmergency)
+	log.Printf("Battery Notfall Power Balkon: %d  Garage: %d\n", hems.batBalkonEmergencyPower, hems.batGarageEmergencyPower)
 }

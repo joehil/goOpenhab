@@ -104,6 +104,8 @@ type HEMS struct {
 	batBalkonActive bool
 	batGarageEmergency bool
 	batBalkonEmergency bool
+	batGarageEmergencyPower int64
+	batBalkonEmergencyPower int64
 }
 
 type TEMP struct {
