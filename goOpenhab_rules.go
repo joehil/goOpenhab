@@ -129,7 +129,7 @@ func processRulesInfo(mInfo Msginfo) {
 		}
 
 		if hems.batGarageEmergency == false {
-			if marstek.soc <= int64(90) && hems.batGarageActive {
+			if hems.batGarageActive {
 				if hems.batGaragePrice <= hems.currPrice && hems.currPower < int64(1400) && marstek.soc > int64(15) {
 					genVar.Mqttmsg <- Mqttparms{Topic: "jupiter/in/power", Message: mInfo.Msgnewstate}
 				} else {
@@ -325,15 +325,15 @@ func processRulesInfo(mInfo Msginfo) {
 	// inform about sunrise, perform actions
 	if (mInfo.Msgobject == "astro:sun:local:rise#event") &&
 		(mInfo.Msgnewstate == "END") {
-		guest := getItemState("gast_switch")
-		if guest == "OFF" {
+/* 		guest := getItemState("gast_switch")
+ 		if guest == "OFF" {
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"OPEN\"}"}
 			time.Sleep(20 * time.Second)
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"OPEN\"}"}
 			time.Sleep(20 * time.Second)
 			debugLog(3, "Open Rolladen Gaste Seite")
 			debugLog(3, "Open Rolladen Gaste Vorne")
-		}
+		} */
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"OPEN\"}"}
 		time.Sleep(20 * time.Second)
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"OPEN\"}"}
@@ -348,15 +348,15 @@ func processRulesInfo(mInfo Msginfo) {
 	// inform about sunset, perform actions
 	if (mInfo.Msgobject == "astro:sun:local:set#event") &&
 		(mInfo.Msgnewstate == "END") {
-		guest := getItemState("gast_switch")
-		if guest == "OFF" {
+//		guest := getItemState("gast_switch")
+//		if guest == "OFF" {
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"CLOSE\"}"}
 			time.Sleep(20 * time.Second)
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"CLOSE\"}"}
 			time.Sleep(20 * time.Second)
 			debugLog(3, "Close Rolladen Gaste Seite")
 			debugLog(3, "Close Rolladen Gaste Vorne")
-		}
+			//		}
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"CLOSE\"}"}
 		time.Sleep(20 * time.Second)
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138a53a4a83d4/set", Message: "{\"state\":\"CLOSE\"}"}
@@ -663,6 +663,13 @@ func processRulesInfo(mInfo Msginfo) {
 		debugLog(5, "Bewegungsmelder Flur oben")
 		genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_oben_onoff", Data: "ON"}
 		setItemOffTime("Licht_Zigbee_licht_flur_oben_onoff", 300)
+		return
+	}
+
+	if mInfo.Msgobject == "Bewegungsmelder_4_bewegungsmelder_4_einaus" && mInfo.Msgnewstate == "ON" && zendure.solarInputPower < int64(50) {
+		debugLog(5, "Bewegungsmelder Flur EG")
+		genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_eg_onoff", Data: "ON"}
+		setItemOffTime("Licht_Zigbee_licht_flur_eg_onoff", 300)
 		return
 	}
 
@@ -1161,7 +1168,7 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 		flZone = float64(0.30)
 	}
 	if limit == false {
- 		zone = getItemState("Tibber_m1")
+ 		zone = getItemState("t6")
 		flZone, err = strconv.ParseFloat(zone, 64)
 		if err != nil {
 			flZone = float64(0.25)
@@ -1551,11 +1558,11 @@ func batteryManagement() {
 		hems.batGarageActive = false
 		hems.batBalkonEmergencyPower = 800
 	}
-	if marstek.soc > int64(85) && marstek.solarPower > marstek.currPower && marstek.solarPower > int64(50) {
+	if marstek.soc > int64(85) && marstek.solarPower > int64(100) {
 		hems.batGarageEmergency = true
 		hems.batBalkonActive = false
 		hems.batGarageActive = false
-		hems.batGarageEmergencyPower = int64(marstek.solarPower * (marstek.soc - 85) / 5)
+		hems.batGarageEmergencyPower = int64(800 * (marstek.soc - 85) / 5)
 		if hems.batGarageEmergencyPower > int64(800) {
 			hems.batGarageEmergencyPower = int64(800)
 		}
