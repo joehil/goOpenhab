@@ -110,4 +110,6 @@ type HEMS struct {
 
 type TEMP struct {
 	rollSeiteSchatten bool
+	rollSchalteraktiv bool
+	omaDuschen bool
 }

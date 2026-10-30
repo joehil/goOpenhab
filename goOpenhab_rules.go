@@ -29,7 +29,6 @@ func processRulesInfo(mInfo Msginfo) {
 	timeVar.day = atime.Day()
 	timeVar.month = atime.Month()
 	timeVar.year = atime.Year()
-	timeVar.day = atime.Day()
 	timeVar.yearday = atime.YearDay()
 	timeVar.weekday = atime.Weekday()
 	timeVar.dayminute = timeVar.hour*60 + timeVar.minute
@@ -123,9 +122,9 @@ func processRulesInfo(mInfo Msginfo) {
 			if zendure.soc > int64(96) {
 				newPower = 800
 			}
-			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
+//			zendureCmd("outputLimit", "6h0TduV3", int(newPower))
 		} else {
-			zendureCmd("outputLimit", "6h0TduV3", int(0))
+//			zendureCmd("outputLimit", "6h0TduV3", int(0))
 		}
 
 		if hems.batGarageEmergency == false {
@@ -258,22 +257,6 @@ func processRulesInfo(mInfo Msginfo) {
 		}
 	}
 
-	// react to inverter temperature
-	if mInfo.Msgobject == "Balkonkraftwerk_Garage_balkonkraft_garage_temp" {
-		onOff := getItemState("garage_ventilator_garage_ventilator_onoff")
-		fltemp, _ := strconv.ParseFloat(mInfo.Msgnewstate, 64)
-		debugLog(5, fmt.Sprintf("Balkonkraftwerk_Garage_balkonkraft_garage_temp: %.1f", fltemp))
-		if fltemp > float64(38) && onOff == "OFF" {
-			genVar.Postin <- Requestin{Node: "items", Item: "garage_ventilator_garage_ventilator_onoff", Data: "ON"}
-			debugLog(5, "Garage_Ventilator on")
-		}
-		if fltemp < float64(30) && onOff == "ON" {
-			genVar.Postin <- Requestin{Node: "items", Item: "garage_ventilator_garage_ventilator_onoff", Data: "OFF"}
-			debugLog(5, "Garage_Ventilator off")
-		}
-		return
-	}
-
 	// store the SOC of our battery in cache
 	if mInfo.Msgobject == "Solarakku_SOC" || mInfo.Msgobject == "battery_can_SOC" {
 		genVar.Pers.Set("SOC", mInfo.Msgnewstate, cache.NoExpiration)
@@ -299,9 +282,10 @@ func processRulesInfo(mInfo Msginfo) {
 	}
 
 	// telegram, if front door is opened
-	if mInfo.Msgobject == "FHEM_Haustuer" && mInfo.Msgnewstate == "ON" {
+	if mInfo.Msgobject == "ZigbeeDiverses_haustuer_aufzu" && mInfo.Msgnewstate == "OPEN" {
 		log.Println("Haustuer geoeffnet")
 		//		genVar.Telegram <- "Haustür wurde geöffnet"
+		genVar.Mqttmsg <- Mqttparms{Topic: "Buzzer01/inTopic", Message: "A"}
 		matrixSend("Haustür wurde geöffnet")
 		return
 	}
@@ -366,6 +350,8 @@ func processRulesInfo(mInfo Msginfo) {
 		debugLog(3, "Close Rolladen Buero")
 		debugLog(3, "Close Rolladen Bad")
 		tmp.rollSeiteSchatten = false
+		tmp.rollSchalteraktiv = false
+
 		//		genVar.Telegram <- "Sonnenuntergang"
 		matrixSend("Sonnenuntergang")
 		return
@@ -400,7 +386,7 @@ func processRulesInfo(mInfo Msginfo) {
 	}
 
 	// perform actions for several switches
-	if mInfo.Msgobject == "Schalter_Rolladen_Gast_Action" {
+	if mInfo.Msgobject == "Schalter_Rolladen_Gast_Action" && tmp.rollSchalteraktiv {
 		switch mInfo.Msgnewstate {
 		case "1_single":
 			// Rolladen Gast Seite open
@@ -430,6 +416,14 @@ func processRulesInfo(mInfo Msginfo) {
 			// Rolladen Gast Vorne close
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"CLOSE\"}"}
 			log.Println("Rolladen Gast vorne close")
+		case "1_hold":
+			// Rolladen Gast Seite close
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138bac3fa8036/set", Message: "{\"state\":\"OPEN\"}"}
+			log.Println("Rolladen Gast Seite open")
+		case "2_hold":
+			// Rolladen Gast Vorne close
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"OPEN\"}"}
+			log.Println("Rolladen Gast vorne open")
 		default:
 			return
 		}
@@ -467,15 +461,15 @@ func processRulesInfo(mInfo Msginfo) {
 			// Rolladen Joerg Seite open
 			move := getItemState("Rolladen_Joerg_rolladen_joerg_moving")
 			if move == "STOP" {
-				genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"OPEN\"}"}
+				genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"OPEN\"}"}
 				log.Println("Rolladen Joerg open")
 			} else {
-				genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"STOP\"}"}
+				genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"STOP\"}"}
 				log.Println("Rolladen Joerg stop")
 			}
 		case "double":
 			// Rolladen Joerg close
-			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138f57159f18d/set", Message: "{\"state\":\"CLOSE\"}"}
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"CLOSE\"}"}
 			log.Println("Rolladen Joerg close")
 		default:
 			return
@@ -621,8 +615,13 @@ func processRulesInfo(mInfo Msginfo) {
 	if mInfo.Msgobject == "Thermometer_Bad_Luftfeuchtigkeit" {
 		log.Println("Bad Luftfeuchtigkeit:", mInfo.Msgnewstate)
 		if mInfo.Msgnewstate > "60" {
-			log.Println("Bad Luftfeuchtigkeit 60% - Schalte Lüfter an")
-			genVar.Postin <- Requestin{Node: "items", Item: "Luefter_Bad_luefter_bad_onoff", Data: "ON"}
+			if tmp.omaDuschen {
+				log.Println("Bad Luftfeuchtigkeit 60% - aber Oma duscht")
+				genVar.Postin <- Requestin{Node: "items", Item: "Luefter_Bad_luefter_bad_onoff", Data: "OFF"}
+			} else {
+				log.Println("Bad Luftfeuchtigkeit 60% - Lüfter an")
+				genVar.Postin <- Requestin{Node: "items", Item: "Luefter_Bad_luefter_bad_onoff", Data: "ON"}
+			}
 		}
 		if mInfo.Msgnewstate < "59" {
 			log.Println("Bad Luftfeuchtigkeit 59% - Schalte Lüfter aus")
@@ -802,6 +801,9 @@ func chronoEvents(mInfo Msginfo) {
 	// this rule runs every minute
 	batteryManagement()
 
+//	zendureCmd("inputLimit", "6h0TduV3", int(-100))
+//	zendureCmd("acMode", "6h0TduV3", int(0))
+
 //	var batPrice string
 	var cmd string = "off"
 	ap := getItemState("curr_price")
@@ -852,15 +854,15 @@ func chronoEvents(mInfo Msginfo) {
 	debugLog(5, fmt.Sprint("cmd: ", cmd))
 	battery(cmd)
 
-	if zendure.soc > 90 {
-		zendureCmd("outputLimit", "6h0TduV3", int(800))
-		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
-			zendure.soc)
-	} else if zendure.soc < 20 {
-		zendureCmd("outputLimit", "6h0TduV3", int(0))
-		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
-			zendure.soc)
-	}
+//	if zendure.soc > 90 {
+//		zendureCmd("outputLimit", "6h0TduV3", int(800))
+//		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
+//			zendure.soc)
+//	} else if zendure.soc < 20 {
+//		zendureCmd("outputLimit", "6h0TduV3", int(0))
+//		duckDB_insert("6h0TduV3", zendure.packInputPower, zendure.outputPackPower, zendure.outputHomePower, zendure.solarInputPower,
+//			zendure.soc)
+//	}
 
 	if hems.batGarageEmergency && marstek.currPower < hems.batGarageEmergencyPower{
 		d := hems.batGarageEmergencyPower - marstek.currPower
@@ -884,6 +886,7 @@ func chronoEvents(mInfo Msginfo) {
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13874b6060fe9/set", Message: "{\"state_l2\":\"OFF\"}"}
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13843caca9572/set", Message: "{\"state\":\"OFF\"}"}
 		genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c138c1f0eacf1d/set", Message: "{\"state\":\"OFF\"}"}
+		tmp.rollSchalteraktiv = true
 	}
 	if mInfo.Msgobject == "22:00" {
 		log.Println("Switch Springbrunnen off")
@@ -917,8 +920,8 @@ func chronoEvents(mInfo Msginfo) {
 		hems.batKellerPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], getSOC(), float64(4000), float64(200), true)
 		genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
 
-		log.Println(getWeather())
-		genVar.Postin <- Requestin{Node: "items", Item: "meteomatics_weather", Data: getWeather()}
+//		log.Println(getWeather())
+//		genVar.Postin <- Requestin{Node: "items", Item: "meteomatics_weather", Data: getWeather()}
 
 		doZoe := onOffByPrice(getItemState("schalter_zoe_zone"), mInfo.Msgobject)
 		if doZoe {
@@ -982,6 +985,7 @@ func chronoEvents(mInfo Msginfo) {
 
 	// this rule runs at minutes ending at 0 and 5
 	if strings.ContainsAny(mInfo.Msgobject[4:5], "05") {
+		zendureCmd("getAll", "6h0TduV3", int(0))
 		var btLoad string = "X"
 		mt := getItemState("Tibber_mintotal")
 		zone := getItemState("schalter_laden48_zone")
@@ -1021,28 +1025,21 @@ func chronoEvents(mInfo Msginfo) {
 		} else {
 			genVar.Pers.Delete("!BATTERYLOAD")
 		}
-		return
 	}
 
-	// this rule runs at minutes ending at 1
-	if strings.ContainsAny(mInfo.Msgobject[4:5], "1") {
-
-		//		zendureCmd("write", "6h0TduV3", 200)
-
-		gast := getItemState("FHEM_Gast_da")
-		log.Println("Gast:", gast[0:2])
-		if gast[0:2] == "ja" {
-			log.Println("Im Gast")
-			heiz := getItemState("FHEM_Heizung_Julia")
-			log.Println("Heizung:", heiz[0:2])
-			if heiz[0:2] == "on" {
-				genVar.Postin <- Requestin{Node: "items", Item: "Hilfsheizung_Hilfsheizung_Gaestezimmer", Value: "state", Data: "ON"}
-			} else {
-				genVar.Postin <- Requestin{Node: "items", Item: "Hilfsheizung_Hilfsheizung_Gaestezimmer", Value: "state", Data: "OFF"}
-			}
-		} else {
-			genVar.Postin <- Requestin{Node: "items", Item: "Hilfsheizung_Hilfsheizung_Gaestezimmer", Value: "state", Data: "OFF"}
-		}
+	if mInfo.Msgobject == "07:32" && (timeVar.weekday == time.Monday || timeVar.weekday == time.Thursday) {
+		log.Println("Oma Duschen heute")
+		genVar.Postin <- Requestin{Node: "items", Item: "Schalter_Zigbee_schalter_bad_zusatzheizung", Value: "state", Data: "ON"}
+		genVar.Postin <- Requestin{Node: "items", Item: "Luefter_Bad_luefter_bad_onoff", Data: "OFF"}
+		tmp.omaDuschen = true
+		matrixSend("Oma Duschen heute")
+	}
+	if mInfo.Msgobject == "10:58" && (timeVar.weekday == time.Monday || timeVar.weekday == time.Thursday) {
+		log.Println("Oma Duschen beendet")
+		genVar.Postin <- Requestin{Node: "items", Item: "Schalter_Zigbee_schalter_bad_zusatzheizung", Value: "state", Data: "OFF"}
+		genVar.Postin <- Requestin{Node: "items", Item: "Luefter_Bad_luefter_bad_onoff", Data: "ON"}
+		tmp.omaDuschen = false
+		matrixSend("Oma Duschen beendet")
 	}
 }
 
@@ -1106,6 +1103,7 @@ func rulesInit() int {
 
 	rules_active = true
 	tmp.rollSeiteSchatten = false
+	tmp.rollSchalteraktiv = true
 
 	zendureCmd("BLESPP_OK", "6h0TduV3", 0)
 	time.Sleep(time.Second)
@@ -1168,14 +1166,14 @@ func calculateBatteryPrice(hour string, flSoc float64, flCap float64, flPower fl
 		flZone = float64(0.30)
 	}
 	if limit == false {
- 		zone = getItemState("t6")
+ 		zone = getItemState("Tibber_t6")
 		flZone, err = strconv.ParseFloat(zone, 64)
 		if err != nil {
 			flZone = float64(0.25)
 		}
-		if flZone > float64(0.28) {
+/*		if flZone > float64(0.28) {
 			flZone = float64(0.28)
-		}
+			} */
 		bottom = float64(15)
 	}
 	if flSoc <= float64(0) {
@@ -1534,17 +1532,20 @@ func batteryManagement() {
 	hems.batGarageActive = false
 	hems.batBalkonEmergency = false
 	hems.batGarageEmergency = false
+	hems.batBalkonEmergencyPower = int64(0)
+	hems.batGarageEmergencyPower = int64(0)
 
-	if hems.batBalkonPrice <= hems.currPrice && zendure.soc >= int64(15) {
-		hems.batBalkonActive = true
-	}
+//	hems.batGaragePrice = float64(99)
+
+//	if hems.batBalkonPrice <= hems.currPrice && zendure.soc >= int64(15) {
+//		hems.batBalkonActive = true
+//	}
 	if hems.batGaragePrice <= hems.currPrice && marstek.soc >= int64(15) {
 		hems.batGarageActive = true
 	}
 
-	rest := timeVar.hour % 2
-
 	if hems.batBalkonActive && hems.batGarageActive {
+		rest := timeVar.hour % 2
 		if rest == 1 {
 			hems.batBalkonActive = false
 		} else {
@@ -1552,13 +1553,14 @@ func batteryManagement() {
 		}
 	}
 
-	if zendure.soc > int64(90) {
+/* 	if zendure.soc > int64(90) {
 		hems.batBalkonEmergency = true
 		hems.batBalkonActive = false
 		hems.batGarageActive = false
 		hems.batBalkonEmergencyPower = 800
-	}
-	if marstek.soc > int64(85) && marstek.solarPower > int64(100) {
+		} */
+
+	if marstek.soc > int64(85) && marstek.solarPower > int64(50) {
 		hems.batGarageEmergency = true
 		hems.batBalkonActive = false
 		hems.batGarageActive = false

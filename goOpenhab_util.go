@@ -345,7 +345,7 @@ func getSystemUptime() (float64, error) {
 }
 
 func restartZigbee() {
-	requestURL := fmt.Sprintf("http://192.168.68.61:8090/restart/")
+	requestURL := "http://192.168.71.193:8090/restart/"
 	log.Println(requestURL)
 	_, err := http.Get(requestURL)
 	if err != nil {
@@ -361,7 +361,7 @@ func zendureCmd(method string, device string, value int) {
 		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"messageId\":\"%d\",\"method\":\"BLESPP_OK\"}", utc)}
 		log.Println("Zendure BLESPP_OK")
 	case "outputLimit":
-		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"outputLimit\": %d}}", utc, utc, device, value)}
+		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"outputLimit\": %d, \"acMode\": 0}}", utc, utc, device, value)}
 //		log.Printf("Zendure outputLimit value: %d\n", value)
 	case "minSoc":
 		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"minSoc\": %d}}", utc, utc, device, value)}
@@ -369,6 +369,15 @@ func zendureCmd(method string, device string, value int) {
 	case "socSet":
 		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"socSet\": %d}}", utc, utc, device, value)}
 		log.Printf("Zendure socLevel value: %d\n", value)
+	case "inputLimit":
+		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"inputLimit\": %d, \"acMode\": 1}}", utc, utc, device, value)}
+		log.Printf("Zendure inputLimit value: %d\n", value)
+	case "acMode":
+		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"write\", \"timestamp\": %d, \"messageId\": \"%d\", \"deviceId\": \"%s\", \"properties\": {\"acMode\": %d}}", utc, utc, device, value)}
+		log.Printf("Zendure acMode value: %d\n", value)
+	case "getAll":
+		genVar.Mqttmsg <- Mqttparms{Topic: "ble_zendure/in", Message: fmt.Sprintf("{\"method\": \"read\", \"timestamp\": %d, \"messageId\": \"none\", \"deviceId\": \"%s\", \"properties\": [\"getAll\"]}", utc, device)}
+		log.Printf("Zendure getAll value: %d\n", value)
 	default:
 	}
 }
