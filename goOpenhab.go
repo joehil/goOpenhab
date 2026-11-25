@@ -43,6 +43,7 @@ var zendure Zendure
 var marstek Marstek
 var hems HEMS
 var tmp TEMP
+var pva PVANLAGE
 
 func main() {
 	// Set location of config

@@ -113,3 +113,14 @@ type TEMP struct {
 	rollSchalteraktiv bool
 	omaDuschen bool
 }
+
+type PVANLAGE struct {
+	tag float64
+	monat float64
+	jahr float64
+	o_tag float64
+	o_monat float64
+	o_jahr float64
+	d_monat float64
+	d_jahr float64
+}

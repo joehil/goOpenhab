@@ -471,6 +471,10 @@ func processRulesInfo(mInfo Msginfo) {
 			// Rolladen Joerg close
 			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c13887c35e3920/set", Message: "{\"state\":\"CLOSE\"}"}
 			log.Println("Rolladen Joerg close")
+		case "hold":
+			// Licht Flur einschalten
+			itemToggle("Licht_Zigbee_licht_flur_oben_onoff")
+			log.Println("Licht Flur einschalten")
 		default:
 			return
 		}
@@ -665,7 +669,7 @@ func processRulesInfo(mInfo Msginfo) {
 		return
 	}
 
-	if mInfo.Msgobject == "Bewegungsmelder_4_bewegungsmelder_4_einaus" && mInfo.Msgnewstate == "ON" && zendure.solarInputPower < int64(50) {
+	if (mInfo.Msgobject == "Bewegungsmelder_4_bewegungsmelder_4_einaus" || mInfo.Msgobject == "ZigbeeDiverses_bewegungsmelder_flur_unten" ) && mInfo.Msgnewstate == "ON" {
 		debugLog(5, "Bewegungsmelder Flur EG")
 		genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_eg_onoff", Data: "ON"}
 		setItemOffTime("Licht_Zigbee_licht_flur_eg_onoff", 300)
@@ -684,6 +688,13 @@ func processRulesInfo(mInfo Msginfo) {
 		if zendure.solarInputPower < int64(50) || guest == "ON" {
 			genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_eg_onoff", Data: "ON"}
 		}
+		return
+	}
+
+	if mInfo.Msgobject == "Human_Presence_Detectors_Hu_Pr_Flur_oben" && mInfo.Msgnewstate == "OFF" {
+		debugLog(5, "Human Presence Flur oben")
+		genVar.Postin <- Requestin{Node: "items", Item: "Licht_Zigbee_licht_flur_oben_onoff", Data: "OFF"}
+		setItemOffTime("Licht_Zigbee_licht_flur_oben_onoff", 0)
 		return
 	}
 
@@ -904,6 +915,11 @@ func chronoEvents(mInfo Msginfo) {
 			exec_cmd("/opt/homeautomation/fritzbox_reboot.sh")
 		}
 	} */
+	if mInfo.Msgobject == "00:02" {
+		pva.tag = float64(0)
+		pvl := getItemState("PV_Anlage_Abgabe")
+		pva.o_tag, _ = strconv.ParseFloat(pvl,64)
+	}
 
 	// this rule runs at the first minute of each hour
 	if (mInfo.Msgobject[3:5] == "00" || mInfo.Msgobject[3:5] == "30" || mInfo.Msgobject[3:5] == "15" || mInfo.Msgobject[3:5] == "45") &&
@@ -981,6 +997,11 @@ func chronoEvents(mInfo Msginfo) {
 		genVar.Pers.Set("!BalkonPAC", pac, cache.NoExpiration)
 		guest := getItemState("gast_switch")
 		genVar.Pers.Set("!GUEST", guest, cache.NoExpiration)
+
+		pvl := getItemState("PV_Anlage_Abgabe")
+		pvlf, _ := strconv.ParseFloat(pvl,64)
+		pva.tag += pvlf
+		genVar.Postin <- Requestin{Node: "items", Item: "PV_Anlage_Tag", Value: "state", Data: fmt.Sprintf("%.4f", pva.tag)}
 	}
 
 	// this rule runs at minutes ending at 0 and 5
