@@ -936,6 +936,16 @@ func chronoEvents(mInfo Msginfo) {
 		hems.batKellerPrice = calculateBatteryPrice(mInfo.Msgobject[0:2], getSOC(), float64(4000), float64(200), true)
 		genVar.Postin <- Requestin{Node: "items", Item: "battery_price", Data: fmt.Sprintf("%.4f", hems.batKellerPrice)}
 
+		atemp := getItemState("ObergeschossThermometer_Guest_Temperature")
+		flAtemp,_ := strconv.ParseFloat(atemp,64)
+		wtemp := getItemState("Soll_Temperatur_Gast")
+		flWtemp,_ := strconv.ParseFloat(wtemp,64)
+		fstate := getItemState("Homematic_fenster_gast_vorne")
+		if flAtemp < (flWtemp - float64(1)) && fstate == "OPEN" {
+			genVar.Mqttmsg <- Mqttparms{Topic: "zigbee2mqtt/0xa4c1384bce7c2ebb/set", Message: "{\"state\":\"CLOSE\"}"}
+			matrixSend("Zwangsschliessen Rolladen_Gast_vorne")
+		}
+
 //		log.Println(getWeather())
 //		genVar.Postin <- Requestin{Node: "items", Item: "meteomatics_weather", Data: getWeather()}
 
@@ -1000,7 +1010,7 @@ func chronoEvents(mInfo Msginfo) {
 
 		pvl := getItemState("PV_Anlage_Abgabe")
 		pvlf, _ := strconv.ParseFloat(pvl,64)
-		pva.tag += pvlf
+		pva.tag = pvlf - pva.o_tag
 		genVar.Postin <- Requestin{Node: "items", Item: "PV_Anlage_Tag", Value: "state", Data: fmt.Sprintf("%.4f", pva.tag)}
 	}
 
